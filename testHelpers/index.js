@@ -319,6 +319,25 @@ const createTopic = async ({ topic, partitions = 1, replicas = 1, config = [] })
   }
 }
 
+const addPartitionsViaAdmin = async ({ topic, partitions }) => {
+  const sasl = saslPlainOverride()
+  const kafka = new Kafka({
+    clientId: 'testHelpers',
+    brokers: plainTextBrokers(),
+    ...(sasl ? { sasl } : {}),
+  })
+  const admin = kafka.admin()
+
+  try {
+    await admin.connect()
+    await admin.createPartitions({
+      topicPartitions: [{ topic, count: partitions }],
+    })
+  } finally {
+    admin && (await admin.disconnect())
+  }
+}
+
 const addPartitions = async ({ topic, partitions }) => {
   const cmd = `TOPIC=${topic} PARTITIONS=${partitions} ./scripts/addPartitions.sh`
   const cluster = createCluster()
@@ -326,9 +345,13 @@ const addPartitions = async ({ topic, partitions }) => {
   await cluster.connect()
   await cluster.addTargetTopic(topic)
 
-  execa.commandSync(cmd, { shell: true })
+  if (testBrokers().length > 0) {
+    await addPartitionsViaAdmin({ topic, partitions })
+  } else {
+    execa.commandSync(cmd, { shell: true })
+  }
 
-  waitFor(async () => {
+  await waitFor(async () => {
     await cluster.refreshMetadata()
     const partitionMetadata = cluster.findTopicPartitionMetadata(topic)
     return partitionMetadata.length === partitions
