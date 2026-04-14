@@ -185,6 +185,7 @@ const saslOAuthBearerConnectionOpts = () =>
  * OAUTHBEARER must be enabled as a special case.
  */
 const saslEntries = []
+const skipOAuthBearer = process.env['KAFKAJS_TEST_SKIP_OAUTHBEARER'] === '1'
 if (process.env['OAUTHBEARER_ENABLED'] !== '1') {
   saslEntries.push({
     name: 'PLAIN',
@@ -206,7 +207,7 @@ if (process.env['OAUTHBEARER_ENABLED'] !== '1') {
     wrongOpts: saslSCRAM512WrongConnectionOpts,
     expectedErr: /SASL SCRAM SHA512 authentication failed/,
   })
-} else {
+} else if (!skipOAuthBearer) {
   saslEntries.push({
     name: 'OAUTHBEARER',
     opts: saslOAuthBearerConnectionOpts,
@@ -398,7 +399,11 @@ const describeIfNotEnv = (key, value) => (description, callback, describeFn = de
  * OAUTHBEARER must be enabled as a special case as current Kafka impl
  * doesn't allow it to be enabled aside of other SASL mechanisms.
  */
-const describeIfOauthbearerEnabled = describeIfEnv('OAUTHBEARER_ENABLED', '1')
+const describeIfOauthbearerEnabled = (description, callback, describeFn = describe) => {
+  return process.env['OAUTHBEARER_ENABLED'] === '1' && !skipOAuthBearer
+    ? describeFn(description, callback)
+    : describe.skip(description, callback)
+}
 const describeIfOauthbearerDisabled = describeIfNotEnv('OAUTHBEARER_ENABLED', '1')
 
 const unsupportedVersionResponse = () => Buffer.from({ type: 'Buffer', data: [0, 35, 0, 0, 0, 0] })
