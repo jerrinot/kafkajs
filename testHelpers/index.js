@@ -26,23 +26,74 @@ const newLogger = (opts = {}) =>
   createLogger(Object.assign({ level: NOTHING, logCreator: LoggerConsole }, opts))
 
 const getHost = () => 'localhost'
+const testBrokers = () =>
+  (process.env.KAFKAJS_TEST_BROKERS || '')
+    .split(',')
+    .map(broker => broker.trim())
+    .filter(Boolean)
+const firstTestBroker = () => {
+  const [broker] = testBrokers()
+  if (!broker) {
+    return null
+  }
+
+  const portSeparator = broker.lastIndexOf(':')
+  if (portSeparator <= 0 || portSeparator === broker.length - 1) {
+    throw new Error(`Invalid KAFKAJS_TEST_BROKERS entry: ${broker}`)
+  }
+
+  const port = Number(broker.slice(portSeparator + 1))
+  if (!Number.isInteger(port) || port <= 0) {
+    throw new Error(`Invalid KAFKAJS_TEST_BROKERS port: ${broker}`)
+  }
+
+  return { host: broker.slice(0, portSeparator), port }
+}
+const brokersOrDefault = brokers => {
+  const override = testBrokers()
+  return override.length > 0 ? override : brokers
+}
+const saslPlainOverride = () => {
+  const value = process.env.KAFKAJS_TEST_SASL_PLAIN
+  if (!value) {
+    return null
+  }
+
+  const separator = value.indexOf(':')
+  if (separator <= 0) {
+    throw new Error('Invalid KAFKAJS_TEST_SASL_PLAIN entry')
+  }
+
+  return {
+    mechanism: 'plain',
+    username: value.slice(0, separator),
+    password: value.slice(separator + 1),
+  }
+}
 const secureRandom = (length = 10) =>
   `${crypto.randomBytes(length).toString('hex')}-${process.pid}-${uuid()}`
 
-const plainTextBrokers = (host = getHost()) => [`${host}:9092`, `${host}:9095`, `${host}:9098`]
+const plainTextBrokers = (host = getHost()) =>
+  brokersOrDefault([`${host}:9092`, `${host}:9095`, `${host}:9098`])
 const sslBrokers = (host = getHost()) => [`${host}:9093`, `${host}:9096`, `${host}:9099`]
 const saslBrokers = (host = getHost()) => [`${host}:9094`, `${host}:9097`, `${host}:9100`]
 
-const connectionOpts = (opts = {}) => ({
-  socketFactory,
-  clientId: `test-${secureRandom()}`,
-  connectionTimeout: 3000,
-  requestTimeout: 30000,
-  logger: newLogger(),
-  host: getHost(),
-  port: 9092,
-  ...opts,
-})
+const connectionOpts = (opts = {}) => {
+  const broker = firstTestBroker()
+  const sasl = saslPlainOverride()
+
+  return {
+    socketFactory,
+    clientId: `test-${secureRandom()}`,
+    connectionTimeout: 3000,
+    requestTimeout: 30000,
+    logger: newLogger(),
+    host: broker ? broker.host : getHost(),
+    port: broker ? broker.port : 9092,
+    ...(sasl ? { sasl } : {}),
+    ...opts,
+  }
+}
 
 const sslConnectionOpts = () =>
   Object.assign(connectionOpts(), {
@@ -247,7 +298,12 @@ const waitForConsumerToJoinGroup = (consumer, { maxWait = 10000, label = '' } = 
   })
 
 const createTopic = async ({ topic, partitions = 1, replicas = 1, config = [] }) => {
-  const kafka = new Kafka({ clientId: 'testHelpers', brokers: [`${getHost()}:9092`] })
+  const sasl = saslPlainOverride()
+  const kafka = new Kafka({
+    clientId: 'testHelpers',
+    brokers: plainTextBrokers(),
+    ...(sasl ? { sasl } : {}),
+  })
   const admin = kafka.admin()
 
   try {
