@@ -6,7 +6,9 @@ const ACL_OPERATION_TYPES = require('../../protocol/aclOperationTypes')
 const ACL_PERMISSION_TYPES = require('../../protocol/aclPermissionTypes')
 const RESOURCE_PATTERN_TYPES = require('../../protocol/resourcePatternTypes')
 
-describe('Broker > describeAcls', () => {
+const maybeDescribe = process.env.KAFKAJS_TEST_SKIP_ACL_ADMIN === '1' ? describe.skip : describe
+
+maybeDescribe('Broker > describeAcls', () => {
   let seedBroker, broker
 
   beforeEach(async () => {
