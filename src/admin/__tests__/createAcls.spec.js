@@ -201,7 +201,7 @@ describe('Admin', () => {
       )
     })
 
-    // kproxy virtualizes ACL CRUD but does not yet enforce broker-side ACLs
+    // klamm virtualizes ACL CRUD but does not yet enforce broker-side ACLs
     // through upstream SASL principal impersonation.
     test.skip('checks topic access', async () => {
       const topicName = `test-topic-${secureRandom()}`
@@ -254,7 +254,7 @@ describe('Admin', () => {
       await expect(admin.fetchTopicMetadata({ topics: [topicName] })).resolves.toBeTruthy()
     })
 
-    // kproxy virtualizes ACL CRUD but does not yet enforce broker-side ACLs
+    // klamm virtualizes ACL CRUD but does not yet enforce broker-side ACLs
     // through upstream SASL principal impersonation.
     test.skip('can produce to allowed topic after failing to produce to not-allowed topic', async () => {
       const allowedTopic = `allowed-${secureRandom()}`

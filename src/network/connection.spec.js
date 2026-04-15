@@ -163,7 +163,7 @@ describe('Network > Connection', () => {
       expect(pendingRequestsSize).toEqual(1)
     })
 
-    // kproxy compatibility lane: this real-broker timing assertion is flaky on
+    // klamm compatibility lane: this real-broker timing assertion is flaky on
     // this host because the broker can respond before the request-timeout check
     // observes the delayed response processing. It is client timeout
     // instrumentation, not broker/proxy conformance.
