@@ -3,6 +3,7 @@ const {
   connectionOpts,
   saslSCRAM256ConnectionOpts,
   sslConnectionOpts,
+  firstSaslBrokerPort,
   newLogger,
   testIfKafkaAtLeast_1_1_0,
   describeIfOauthbearerDisabled,
@@ -39,7 +40,7 @@ describe('Broker > connect', () => {
     broker = new Broker({
       connectionPool: createConnectionPool(
         Object.assign(sslConnectionOpts(), {
-          port: 9094,
+          port: firstSaslBrokerPort(),
           sasl: {
             mechanism: 'fake-mechanism',
             authenticationProvider: () => ({
@@ -63,7 +64,7 @@ describe('Broker > connect', () => {
       broker = new Broker({
         connectionPool: createConnectionPool(
           Object.assign(sslConnectionOpts(), {
-            port: 9094,
+            port: firstSaslBrokerPort(),
             sasl: {
               mechanism: 'PLAIN',
               authenticationProvider: () => ({

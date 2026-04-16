@@ -73,10 +73,50 @@ const saslPlainOverride = () => {
 const secureRandom = (length = 10) =>
   `${crypto.randomBytes(length).toString('hex')}-${process.pid}-${uuid()}`
 
+const parseBrokerListEnv = (envName, fallback) => {
+  const raw = process.env[envName]
+  if (!raw) {
+    return fallback
+  }
+  const parsed = raw
+    .split(',')
+    .map(entry => entry.trim())
+    .filter(Boolean)
+  return parsed.length > 0 ? parsed : fallback
+}
+const parsePortEnv = (envName, fallback) => {
+  const raw = process.env[envName]
+  if (!raw) {
+    return fallback
+  }
+  const port = Number(raw)
+  if (!Number.isInteger(port) || port <= 0) {
+    throw new Error(`Invalid ${envName} port: ${raw}`)
+  }
+  return port
+}
 const plainTextBrokers = (host = getHost()) =>
-  brokersOrDefault([`${host}:9092`, `${host}:9095`, `${host}:9098`])
-const sslBrokers = (host = getHost()) => [`${host}:9093`, `${host}:9096`, `${host}:9099`]
-const saslBrokers = (host = getHost()) => [`${host}:9094`, `${host}:9097`, `${host}:9100`]
+  brokersOrDefault(
+    parseBrokerListEnv('KAFKAJS_TEST_PLAINTEXT_BROKERS', [
+      `${host}:9092`,
+      `${host}:9095`,
+      `${host}:9098`,
+    ])
+  )
+const sslBrokers = (host = getHost()) =>
+  parseBrokerListEnv('KAFKAJS_TEST_SSL_BROKERS', [
+    `${host}:9093`,
+    `${host}:9096`,
+    `${host}:9099`,
+  ])
+const saslBrokers = (host = getHost()) =>
+  parseBrokerListEnv('KAFKAJS_TEST_SASL_BROKERS', [
+    `${host}:9094`,
+    `${host}:9097`,
+    `${host}:9100`,
+  ])
+const firstSslBrokerPort = () => parsePortEnv('KAFKAJS_TEST_FIRST_SSL_PORT', 9093)
+const firstSaslBrokerPort = () => parsePortEnv('KAFKAJS_TEST_FIRST_SASL_PORT', 9094)
 
 const connectionOpts = (opts = {}) => {
   const broker = firstTestBroker()
@@ -97,7 +137,7 @@ const connectionOpts = (opts = {}) => {
 
 const sslConnectionOpts = () =>
   Object.assign(connectionOpts(), {
-    port: 9093,
+    port: firstSslBrokerPort(),
     ssl: {
       servername: 'localhost',
       rejectUnauthorized: false,
@@ -107,7 +147,7 @@ const sslConnectionOpts = () =>
 
 const saslConnectionOpts = () =>
   Object.assign(sslConnectionOpts(), {
-    port: 9094,
+    port: firstSaslBrokerPort(),
     sasl: {
       mechanism: 'plain',
       username: 'test',
@@ -117,7 +157,7 @@ const saslConnectionOpts = () =>
 
 const saslWrongConnectionOpts = () =>
   Object.assign(sslConnectionOpts(), {
-    port: 9094,
+    port: firstSaslBrokerPort(),
     sasl: {
       mechanism: 'plain',
       username: 'wrong',
@@ -127,7 +167,7 @@ const saslWrongConnectionOpts = () =>
 
 const saslSCRAM256ConnectionOpts = () =>
   Object.assign(sslConnectionOpts(), {
-    port: 9094,
+    port: firstSaslBrokerPort(),
     sasl: {
       mechanism: 'scram-sha-256',
       username: 'testscram',
@@ -137,7 +177,7 @@ const saslSCRAM256ConnectionOpts = () =>
 
 const saslSCRAM256WrongConnectionOpts = () =>
   Object.assign(sslConnectionOpts(), {
-    port: 9094,
+    port: firstSaslBrokerPort(),
     sasl: {
       mechanism: 'scram-sha-256',
       username: 'wrong',
@@ -147,7 +187,7 @@ const saslSCRAM256WrongConnectionOpts = () =>
 
 const saslSCRAM512ConnectionOpts = () =>
   Object.assign(sslConnectionOpts(), {
-    port: 9094,
+    port: firstSaslBrokerPort(),
     sasl: {
       mechanism: 'scram-sha-512',
       username: 'testscram',
@@ -157,7 +197,7 @@ const saslSCRAM512ConnectionOpts = () =>
 
 const saslSCRAM512WrongConnectionOpts = () =>
   Object.assign(sslConnectionOpts(), {
-    port: 9094,
+    port: firstSaslBrokerPort(),
     sasl: {
       mechanism: 'scram-sha-512',
       username: 'wrong',
@@ -167,7 +207,7 @@ const saslSCRAM512WrongConnectionOpts = () =>
 
 const saslOAuthBearerConnectionOpts = () =>
   Object.assign(sslConnectionOpts(), {
-    port: 9094,
+    port: firstSaslBrokerPort(),
     sasl: {
       mechanism: 'oauthbearer',
       oauthBearerProvider: () => {
@@ -441,6 +481,8 @@ module.exports = {
   plainTextBrokers,
   sslBrokers,
   saslBrokers,
+  firstSslBrokerPort,
+  firstSaslBrokerPort,
   newLogger,
   retryProtocol,
   createTopic,
